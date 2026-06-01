@@ -1,0 +1,1605 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>V2rayN 路由规则深度研究报告</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+
+        :root {
+            --bg-primary: #FAFBFC;
+            --bg-secondary: #FFFFFF;
+            --bg-code: #F1F3F5;
+            --text-primary: #1a1a1a;
+            --text-secondary: #6b7280;
+            --text-tertiary: #9ca3af;
+            --border-color: #e5e7eb;
+            --border-light: #f3f4f6;
+            --accent-primary: #6366f1;
+            --accent-secondary: #8b5cf6;
+            --code-keyword: #6f42c1;
+            --code-string: #0550ae;
+            --code-number: #005cc5;
+            --code-comment: #6a737d;
+            --code-punctuation: #24292f;
+            --code-property: #6f42c1;
+            --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        @page {
+            size: A4;
+            margin: 2cm;
+        }
+
+        body {
+            font-family: 'Inter', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.7;
+            font-size: 11pt;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 60px 40px;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+
+        /* Header */
+        .header {
+            text-align: center;
+            margin-bottom: 48px;
+            padding-bottom: 32px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .header h1 {
+            font-size: 28px;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-bottom: 16px;
+            letter-spacing: -0.02em;
+        }
+
+        .meta {
+            display: flex;
+            justify-content: center;
+            gap: 24px;
+            font-size: 10pt;
+            color: var(--text-secondary);
+        }
+
+        .meta-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .meta-label {
+            font-weight: 500;
+            color: var(--text-tertiary);
+        }
+
+        /* Headings */
+        h1 {
+            font-size: 28px;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-top: 2.5em;
+            margin-bottom: 1em;
+            padding-bottom: 0.4em;
+            border-bottom: 1px solid var(--border-color);
+            letter-spacing: -0.02em;
+        }
+
+        h2 {
+            font-size: 20px;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-top: 2em;
+            margin-bottom: 0.8em;
+            padding-bottom: 0.3em;
+            border-bottom: 1px solid var(--border-light);
+            letter-spacing: -0.01em;
+        }
+
+        h3 {
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-top: 1.8em;
+            margin-bottom: 0.6em;
+            letter-spacing: -0.005em;
+        }
+
+        h4 {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+        }
+
+        /* Paragraphs */
+        p {
+            margin-bottom: 1em;
+            text-align: justify;
+        }
+
+        /* Links */
+        a {
+            color: var(--accent-primary);
+            text-decoration: none;
+            border-bottom: 1px solid transparent;
+            transition: border-color 0.2s;
+        }
+
+        a:hover {
+            border-bottom-color: var(--accent-primary);
+        }
+
+        /* Strong */
+        strong {
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        /* Inline code */
+        code {
+            font-family: 'JetBrains Mono', 'Menlo', 'Monaco', 'Consolas', monospace;
+            background: var(--bg-code);
+            color: #d63384;
+            padding: 0.15em 0.4em;
+            border-radius: 4px;
+            font-size: 0.9em;
+            font-weight: 500;
+        }
+
+        /* Code blocks */
+        pre {
+            background: var(--bg-code);
+            border-radius: 8px;
+            padding: 16px 20px;
+            margin: 1.5em 0;
+            overflow-x: auto;
+            line-height: 1.5;
+            font-size: 9pt;
+            border: 1px solid var(--border-light);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+        }
+
+        pre code {
+            font-family: 'JetBrains Mono', 'Menlo', 'Monaco', 'Consolas', monospace;
+            background: none;
+            color: var(--text-primary);
+            padding: 0;
+            font-size: 100%;
+            font-weight: 400;
+        }
+
+        /* Syntax highlighting */
+        .keyword { color: var(--code-keyword); font-weight: 500; }
+        .string { color: var(--code-string); }
+        .number { color: var(--code-number); }
+        .comment { color: var(--code-comment); font-style: italic; }
+        .punctuation { color: var(--code-punctuation); }
+        .property { color: var(--code-property); }
+
+        /* Blockquote */
+        blockquote {
+            margin: 1.5em 0;
+            padding: 12px 20px;
+            background: var(--bg-secondary);
+            border-left: 4px solid var(--accent-primary);
+            border-radius: 0 6px 6px 0;
+            color: var(--text-secondary);
+            font-style: italic;
+        }
+
+        /* Lists */
+        ul, ol {
+            margin: 1em 0;
+            padding-left: 24px;
+        }
+
+        li {
+            margin-bottom: 0.5em;
+            color: var(--text-primary);
+        }
+
+        li.check {
+            list-style: none;
+            padding-left: 24px;
+            position: relative;
+        }
+
+        li.check:before {
+            content: '✓';
+            position: absolute;
+            left: 0;
+            color: #10b981;
+            font-weight: bold;
+        }
+
+        /* Tables */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1.5em 0;
+            background: var(--bg-secondary);
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: var(--shadow-sm);
+        }
+
+        th, td {
+            padding: 12px 16px;
+            text-align: left;
+            border-bottom: 1px solid var(--border-light);
+        }
+
+        th {
+            background: var(--bg-code);
+            font-weight: 600;
+            color: var(--text-primary);
+            font-size: 0.9em;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        tr:last-child td {
+            border-bottom: none;
+        }
+
+        tr:nth-child(even) {
+            background: var(--bg-primary);
+        }
+
+        /* Horizontal rule */
+        hr {
+            border: none;
+            height: 1px;
+            background: var(--border-color);
+            margin: 2em 0;
+        }
+
+        /* Print optimization */
+        @media print {
+            body {
+                padding: 0;
+                max-width: 100%;
+            }
+
+            pre {
+                page-break-inside: avoid;
+            }
+
+            h1, h2, h3 {
+                page-break-after: avoid;
+            }
+
+            table {
+                page-break-inside: avoid;
+            }
+
+            a {
+                color: var(--text-primary);
+                text-decoration: underline;
+            }
+        }
+
+        /* Footer */
+        .footer {
+            margin-top: 60px;
+            padding-top: 24px;
+            border-top: 1px solid var(--border-color);
+            text-align: center;
+            color: var(--text-secondary);
+            font-size: 0.9em;
+        }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <h1>V2rayN 路由规则深度研究报告</h1>
+        <div class="meta">
+            <div class="meta-item">
+                <span class="meta-label">作者</span>
+                <span>：AI研究助手</span>
+            </div>
+            <div class="meta-item">
+                <span class="meta-label">日期</span>
+                <span>：2026-05-24</span>
+            </div>
+            <div class="meta-item">
+                <span class="meta-label">版本</span>
+                <span>：v1.0</span>
+            </div>
+        </div>
+    </header>
+
+    <main>
+<h1>V2rayN 路由规则深度研究报告</h1>
+<blockquote>作者：AI研究助手</blockquote>
+<blockquote>日期：2026-05-24</blockquote>
+<blockquote>版本：v1.0</blockquote>
+<hr>
+<h2>目录</h2>
+<ol>
+<li>1. [第一部分：基础知识扫盲](#第一部分基础知识扫盲)</li>
+</ul>
+<ol>
+<li>2. [第二部分：V2rayN界面操作详解](#第二部分v2rayn界面操作详解)</li>
+</ul>
+<ol>
+<li>3. [第三部分：链式代理详解](#第三部分链式代理详解)</li>
+</ul>
+<ol>
+<li>4. [第四部分：针对用户场景的完整配置方案](#第四部分针对用户场景的完整配置方案)</li>
+</ul>
+<ol>
+<li>5. [第五部分：测试和调试](#第五部分测试和调试)</li>
+</ul>
+<ol>
+<li>6. [第六部分：进阶建议](#第六部分进阶建议)</li>
+</ul>
+<hr>
+<h2>第一部分：基础知识扫盲</h2>
+<h3>1.1 什么是路由规则？为什么需要它？</h3>
+<h4>📦 快递分拣中心的比喻</h4>
+<p>想象一下<strong>快递分拣中心</strong>：</p>
+<pre><code class="language-text">你发出一个包裹（网络请求）
+    ↓
+到达分拣中心（V2rayN的路由系统）
+    ↓
+工作人员根据包裹地址检查路由规则：
+    - 寄往国内 → 走绿色通道（直连）
+    - 寄往Google → 走美国专线（代理）
+    - 寄往飞书 → 走国内快车（直连）
+    - 其他国家 → 走国际航线（代理）
+    ↓
+包裹通过不同的通道送达目的地</code></pre>
+<p><strong>路由规则就是告诉系统：哪些流量走代理、哪些流量直连的&quot;分拣指令&quot;。</strong></p>
+<h4>为什么需要路由规则？</h4>
+<table>
+<tr><th>场景</th> <th>不使用路由规则</th> <th>使用路由规则</th></tr>
+<tr><td>访问百度（国内）</td> <td>绕远路走美国代理再回国，速度慢</td> <td>直连国内，速度快</td></tr>
+<tr><td>访问Google</td> <td>被墙，无法访问</td> <td>走代理，正常访问</td></tr>
+<tr><td>访问飞书办公</td> <td>可能触发风控（IP异常）</td> <td>直连国内，稳定</td></tr>
+<tr><td>Antigravity</td> <td>Google检测到IP不一致</td> <td>始终走美国IP，风控安全</td></tr>
+</table>
+<h3>1.2 V2rayN核心概念</h3>
+<h4>入站（Inbound）- &quot;收货口&quot;</h4>
+<p><strong>大白话</strong>：入站就是V2rayN接收你流量的大门。</p>
+<pre><code class="language-text">你的电脑程序
+    ↓
+发送请求到入站端口（如10808）
+    ↓
+V2rayN的入站（Inbound）接收流量
+    ↓
+根据路由规则分拣
+    ↓
+发送到出站</code></pre>
+<p><strong>常见的入站配置</strong>：</p>
+<ul>
+<li><strong>SOCKS入站</strong>：端口10808，支持TCP+UDP</li>
+<li><strong>HTTP入站</strong>：端口10809，只支持HTTP协议</li>
+<li><strong>TUN入站</strong>：虚拟网卡，捕获所有系统流量</li>
+</ul>
+<h4>出站（Outbound）- &quot;发货口&quot;</h4>
+<p><strong>大白话</strong>：出站就是流量离开V2rayN前往目的地的大门。</p>
+<pre><code class="language-text">路由规则分拣后
+    ↓
+发送到出站（Outbound）
+    ↓
+出站决定流量的去向：
+    - &quot;proxy&quot; → 发送给代理服务器
+    - &quot;direct&quot; → 直连互联网
+    - &quot;block&quot; → 阻断请求
+    - 另一个出站 → 链式代理！</code></pre>
+<p><strong>常见的出站类型</strong>：</p>
+<ul>
+<li><strong>proxy（代理）</strong>：通过代理服务器转发</li>
+<li><strong>direct（直连）</strong>：直接访问目标网站</li>
+<li><strong>block（阻断）</strong>：拒绝连接（用于广告拦截）</li>
+<li><strong>dns（DNS）</strong>：DNS查询专用</li>
+</ul>
+<h4>路由（Routing）- &quot;分拣员&quot;</h4>
+<p><strong>大白话</strong>：路由就是检查每个包裹（请求），决定它该走哪条通道的规则。</p>
+<pre><code class="language-text">请求到达 → 逐条检查路由规则 → 第一条匹配的规则生效 → 发送到对应出站</code></pre>
+<p><strong>路由规则的字段</strong>：</p>
+<table>
+<tr><th>字段</th> <th>作用</th> <th>示例</th></tr>
+<tr><td><code>domain</code></td> <td>匹配域名</td> <td><code>&quot;geosite:google&quot;</code> 匹配所有Google相关网站</td></tr>
+<tr><td><code>ip</code></td> <td>匹配IP地址</td> <td><code>&quot;geoip:cn&quot;</code> 匹配所有中国IP</td></tr>
+<tr><td><code>port</code></td> <td>匹配端口</td> <td><code>&quot;443&quot;</code> 只匹配HTTPS端口</td></tr>
+<tr><td><code>network</code></td> <td>匹配网络类型</td> <td><code>&quot;tcp&quot;</code> 或 <code>&quot;udp&quot;</code></td></tr>
+<tr><td><code>protocol</code></td> <td>匹配协议类型</td> <td><code>&quot;http&quot;</code>, <code>&quot;bittorrent&quot;</code></td></tr>
+<tr><td><code>inboundTag</code></td> <td>匹配入站标签</td> <td>来自特定入站的流量</td></tr>
+<tr><td><code>outboundTag</code></td> <td>匹配后发送到的出站</td> <td><code>&quot;proxy&quot;</code>, <code>&quot;direct&quot;</code>, <code>&quot;block&quot;</code></td></tr>
+</table>
+<h3>1.3 匹配优先级和顺序</h3>
+<h4>⚠️ 重要：从上到下，第一条匹配就停止！</h4>
+<pre><code class="language-text">规则1: 如果域名是google.com → 走代理  ✓ 匹配！执行并停止
+规则2: 如果是中国域名 → 直连            × 不检查
+规则3: 其他所有流量 → 代理               × 不检查</code></pre>
+<p><strong>这就是为什么规则顺序很重要！</strong></p>
+<h4>正确的顺序示例</h4>
+<pre><code class="language-json"><span class="string">&quot;rules&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span>
+  <span class="comment">// 1. 最特殊的规则放在最前面</span>
+  <span class="punctuation">{</span>
+    <span class="string">&quot;domain&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="string">&quot;geosite:google&quot;</span><span class="punctuation">]</span><span class="punctuation">,</span>
+    <span class="string">&quot;outboundTag&quot;</span><span class="punctuation">:</span> <span class="string">&quot;us-proxy&quot;</span>  <span class="comment">// Google走美国代理</span>
+  <span class="punctuation">}</span><span class="punctuation">,</span>
+
+  <span class="comment">// 2. 较特殊的规则</span>
+  <span class="punctuation">{</span>
+    <span class="string">&quot;domain&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="string">&quot;feishu.cn&quot;</span><span class="punctuation">,</span> <span class="string">&quot;larksuite.com&quot;</span><span class="punctuation">]</span><span class="punctuation">,</span>
+    <span class="string">&quot;outboundTag&quot;</span><span class="punctuation">:</span> <span class="string">&quot;direct&quot;</span>  <span class="comment">// 飞书直连</span>
+  <span class="punctuation">}</span><span class="punctuation">,</span>
+
+  <span class="comment">// 3. 一般规则</span>
+  <span class="punctuation">{</span>
+    <span class="string">&quot;domain&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="string">&quot;geosite:cn&quot;</span><span class="punctuation">]</span><span class="punctuation">,</span>
+    <span class="string">&quot;outboundTag&quot;</span><span class="punctuation">:</span> <span class="string">&quot;direct&quot;</span>  <span class="comment">// 中国域名直连</span>
+  <span class="punctuation">}</span><span class="punctuation">,</span>
+
+  <span class="comment">// 4. 最一般的规则（兜底）放在最后</span>
+  <span class="punctuation">{</span>
+    <span class="string">&quot;port&quot;</span><span class="punctuation">:</span> <span class="string">&quot;0-65535&quot;</span><span class="punctuation">,</span>
+    <span class="string">&quot;outboundTag&quot;</span><span class="punctuation">:</span> <span class="string">&quot;proxy&quot;</span>  <span class="comment">// 其他所有流量走代理</span>
+  <span class="punctuation">}</span>
+<span class="punctuation">]</span></code></pre>
+<h3>1.4 geosite 和 geoip 是什么？</h3>
+<h4>geosite - &quot;域名分类清单&quot;</h4>
+<p><strong>大白话</strong>：geosite就是一个巨大的<strong>域名分类数据库</strong>，把成千上万个域名按类别整理好。</p>
+<pre><code class="language-text">geosite:google 包含：
+  - google.com
+  - googleapis.com
+  - gmail.com
+  - youtube.com
+  - chrome.com
+  - android.com
+  ...（数千个Google相关域名）
+
+geosite:cn 包含：
+  - baidu.com
+  - taobao.com
+  - qq.com
+  - weibo.com
+  ...（数万个中国域名）</code></pre>
+<p><strong>使用geosite的好处</strong>：</p>
+<ul>
+<li>不用一个个写域名，一行代码搞定整个分类</li>
+<li>社区维护，自动更新，省心</li>
+</ul>
+<h4>geoip - &quot;IP地址分类数据库&quot;</h4>
+<p><strong>大白话</strong>：geoip是按地理位置分类的IP地址段。</p>
+<pre><code class="language-text">geoip:cn 包含：
+  - 所有中国大陆的IP地址段
+  - 如：<span class="number">1</span>.<span class="number">0</span>.<span class="number">1</span>.<span class="number">0</span>/<span class="number">24</span>, <span class="number">14</span>.<span class="number">0</span>.<span class="number">0</span>.<span class="number">0</span>/<span class="number">8</span> 等
+
+geoip:private 包含：
+  - <span class="number">127</span>.<span class="number">0</span>.<span class="number">0</span>.<span class="number">0</span>/<span class="number">8</span>（本地回环）
+  - <span class="number">10</span>.<span class="number">0</span>.<span class="number">0</span>.<span class="number">0</span>/<span class="number">8</span>（内网）
+  - <span class="number">172</span>.<span class="number">16</span>.<span class="number">0</span>.<span class="number">0</span>/<span class="number">12</span>（内网）
+  - <span class="number">192</span>.<span class="number">168</span>.<span class="number">0</span>.<span class="number">0</span>/<span class="number">16</span>（内网）</code></pre>
+<h4>可用的geosite/geoip类别清单</h4>
+<p>根据Loyalsoldier/v2ray-rules-dat规则集：</p>
+<table>
+<tr><th>类别</th> <th>说明</th> <th>使用场景</th></tr>
+<tr><td><code>geosite:cn</code></td> <td>中国大陆域名</td> <td>直连</td></tr>
+<tr><td><code>geosite:geolocation-!cn</code></td> <td>非中国域名</td> <td>走代理</td></tr>
+<tr><td><code>geosite:google</code></td> <td>Google相关域名</td> <td>走代理</td></tr>
+<tr><td><code>geosite:google-cn</code></td> <td>Google中国可访问服务</td> <td>可直连</td></tr>
+<tr><td><code>geosite:github</code></td> <td>GitHub相关域名</td> <td>走代理</td></tr>
+<tr><td><code>geosite:category-ads-all</code></td> <td>广告域名</td> <td>阻断</td></tr>
+<tr><td><code>geosite:gfw</code></td> <td>GFWList域名</td> <td>走代理</td></tr>
+<tr><td><code>geosite:tld-cn</code></td> <td>.cn顶级域名</td> <td>直连</td></tr>
+<tr><td><code>geosite:private</code></td> <td>私有域名</td> <td>直连</td></tr>
+<tr><td><code>geosite:apple-cn</code></td> <td>Apple中国服务</td> <td>直连</td></tr>
+<tr><td><code>geosite:icloud</code></td> <td>iCloud服务</td> <td>按需</td></tr>
+<tr><td><code>geoip:cn</code></td> <td>中国大陆IP</td> <td>直连</td></tr>
+<tr><td><code>geoip:private</code></td> <td>私有IP段</td> <td>直连</td></tr>
+</table>
+<hr>
+<h2>第二部分：V2rayN界面操作详解</h2>
+<h3>2.1 进入路由设置</h3>
+<pre><code class="language-text">V2rayN主界面
+    ↓
+点击顶部菜单 &quot;参数设置&quot;
+    ↓
+选择 &quot;路由设置&quot;
+    ↓
+进入路由配置界面</code></pre>
+<p><strong>路由设置界面包含</strong>：</p>
+<ol>
+<li>1. <strong>路由规则选择框</strong>：下拉选择不同的路由配置</li>
+</ul>
+<ol>
+<li>2. <strong>添加/编辑/删除按钮</strong>：管理路由配置</li>
+</ul>
+<ol>
+<li>3. <strong>规则列表</strong>：显示当前配置的所有规则</li>
+</ul>
+<ol>
+<li>4. <strong>测试规则按钮</strong>：测试域名匹配哪条规则</li>
+</ul>
+<h3>2.2 路由规则字段说明</h3>
+<p>在V2rayN中，每条路由规则包含以下字段：</p>
+<table>
+<tr><th>字段名</th> <th>含义</th> <th>示例值</th> <th>说明</th></tr>
+<tr><td>**启用**</td> <td>是否激活此规则</td> <td>✅</td> <td>勾选表示启用</td></tr>
+<tr><td>**备注**</td> <td>规则说明</td> <td>&quot;Google代理&quot;</td> <td>方便识别</td></tr>
+<tr><td>**出站标签**</td> <td>匹配后发往哪里</td> <td><code>proxy</code></td> <td>可选：proxy, direct, block</td></tr>
+<tr><td>**域名**</td> <td>匹配的域名列表</td> <td><code>geosite:google</code></td> <td>支持geosite和具体域名</td></tr>
+<tr><td>**IP**</td> <td>匹配的IP列表</td> <td><code>geoip:cn</code></td> <td>支持geoip和具体IP段</td></tr>
+<tr><td>**端口**</td> <td>匹配的端口</td> <td><code>443</code></td> <td>单端口或范围 <code>80-443</code></td></tr>
+<tr><td>**网络**</td> <td>TCP/UDP</td> <td><code>tcp,udp</code></td> <td>协议类型</td></tr>
+<tr><td>**进程**</td> <td>匹配进程名</td> <td><code>chrome.exe</code></td> <td>⚠️ V2rayN不支持进程路由</td></tr>
+<tr><td>**用户**</td> <td>匹配用户名</td> <td>-</td> <td>很少使用</td></tr>
+</table>
+<h3>2.3 添加自定义规则</h3>
+<h4>方法一：通过界面添加</h4>
+<ol>
+<li>1. 打开&quot;参数设置&quot; → &quot;路由设置&quot;</li>
+</ul>
+<ol>
+<li>2. 选择一个路由配置（或新建）</li>
+</ul>
+<ol>
+<li>3. 点击&quot;添加&quot;按钮</li>
+</ul>
+<ol>
+<li>4. 填写规则字段：</li>
+<li><strong>备注</strong>：输入规则说明</li>
+<li><strong>出站标签</strong>：选择 proxy/direct/block</li>
+<li><strong>域名/IP/端口</strong>：填写匹配条件</li>
+</ul>
+<ol>
+<li>5. 点击确定保存</li>
+</ul>
+<h4>方法二：通过JSON编辑</h4>
+<p>V2rayN支持直接编辑规则的JSON格式：</p>
+<pre><code class="language-json"><span class="punctuation">[</span>
+  <span class="punctuation">{</span>
+    <span class="string">&quot;Id&quot;</span><span class="punctuation">:</span> <span class="string">&quot;自定义ID&quot;</span><span class="punctuation">,</span>
+    <span class="string">&quot;Port&quot;</span><span class="punctuation">:</span> <span class="string">&quot;443&quot;</span><span class="punctuation">,</span>
+    <span class="string">&quot;Network&quot;</span><span class="punctuation">:</span> <span class="string">&quot;udp&quot;</span><span class="punctuation">,</span>
+    <span class="string">&quot;OutboundTag&quot;</span><span class="punctuation">:</span> <span class="string">&quot;block&quot;</span><span class="punctuation">,</span>
+    <span class="string">&quot;Enabled&quot;</span><span class="punctuation">:</span> <span class="keyword">true</span><span class="punctuation">,</span>
+    <span class="string">&quot;Remarks&quot;</span><span class="punctuation">:</span> <span class="string">&quot;阻断UDP 443&quot;</span>
+  <span class="punctuation">}</span><span class="punctuation">,</span>
+  <span class="punctuation">{</span>
+    <span class="string">&quot;Id&quot;</span><span class="punctuation">:</span> <span class="string">&quot;自定义ID&quot;</span><span class="punctuation">,</span>
+    <span class="string">&quot;OutboundTag&quot;</span><span class="punctuation">:</span> <span class="string">&quot;proxy&quot;</span><span class="punctuation">,</span>
+    <span class="string">&quot;Domain&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="string">&quot;geosite:google&quot;</span><span class="punctuation">]</span><span class="punctuation">,</span>
+    <span class="string">&quot;Enabled&quot;</span><span class="punctuation">:</span> <span class="keyword">true</span><span class="punctuation">,</span>
+    <span class="string">&quot;Remarks&quot;</span><span class="punctuation">:</span> <span class="string">&quot;Google代理&quot;</span>
+  <span class="punctuation">}</span>
+<span class="punctuation">]</span></code></pre>
+<h3>2.4 规则的书写格式和示例</h3>
+<h4>域名匹配格式</h4>
+<pre><code class="language-json"><span class="string">&quot;Domain&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span>
+  <span class="string">&quot;domain:example.com&quot;</span><span class="punctuation">,</span>      <span class="comment">// example.com 及其子域名</span>
+  <span class="string">&quot;full:www.example.com&quot;</span><span class="punctuation">,</span>    <span class="comment">// 完全匹配 www.example.com</span>
+  <span class="string">&quot;keyword:google&quot;</span><span class="punctuation">,</span>          <span class="comment">// 包含 google 的域名</span>
+  <span class="string">&quot;regex:.*\\.google\\.com&quot;</span><span class="punctuation">,</span> <span class="comment">// 正则表达式</span>
+  <span class="string">&quot;geosite:google&quot;</span><span class="punctuation">,</span>          <span class="comment">// Google分类的所有域名</span>
+  <span class="string">&quot;ext:配置文件.dat:google&quot;</span>  <span class="comment">// 从外部文件加载</span>
+<span class="punctuation">]</span></code></pre>
+<h4>IP匹配格式</h4>
+<pre><code class="language-json"><span class="string">&quot;Ip&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span>
+  <span class="string">&quot;geoip:cn&quot;</span><span class="punctuation">,</span>        <span class="comment">// 所有中国IP</span>
+  <span class="string">&quot;geoip:private&quot;</span><span class="punctuation">,</span>   <span class="comment">// 私有IP段</span>
+  <span class="string">&quot;8.8.8.8&quot;</span><span class="punctuation">,</span>         <span class="comment">// 单个IP</span>
+  <span class="string">&quot;1.1.1.0/24&quot;</span>       <span class="comment">// CIDR格式的IP段</span>
+<span class="punctuation">]</span></code></pre>
+<h4>端口匹配格式</h4>
+<pre><code class="language-json"><span class="string">&quot;Port&quot;</span><span class="punctuation">:</span> <span class="string">&quot;53&quot;</span><span class="punctuation">,</span>           <span class="comment">// 单个端口</span>
+<span class="string">&quot;Port&quot;</span><span class="punctuation">:</span> <span class="string">&quot;80,443&quot;</span><span class="punctuation">,</span>       <span class="comment">// 多个端口</span>
+<span class="string">&quot;Port&quot;</span><span class="punctuation">:</span> <span class="string">&quot;1000-2000&quot;</span><span class="punctuation">,</span>    <span class="comment">// 端口范围</span>
+<span class="string">&quot;Port&quot;</span><span class="punctuation">:</span> <span class="string">&quot;0-65535&quot;</span>       <span class="comment">// 所有端口</span></code></pre>
+<h4>完整规则示例</h4>
+<pre><code class="language-json"><span class="punctuation">{</span>
+  <span class="string">&quot;Id&quot;</span><span class="punctuation">:</span> <span class="string">&quot;rule-google-proxy&quot;</span><span class="punctuation">,</span>
+  <span class="string">&quot;OutboundTag&quot;</span><span class="punctuation">:</span> <span class="string">&quot;proxy&quot;</span><span class="punctuation">,</span>
+  <span class="string">&quot;Domain&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="string">&quot;geosite:google&quot;</span><span class="punctuation">,</span> <span class="string">&quot;geosite:youtube&quot;</span><span class="punctuation">]</span><span class="punctuation">,</span>
+  <span class="string">&quot;Enabled&quot;</span><span class="punctuation">:</span> <span class="keyword">true</span><span class="punctuation">,</span>
+  <span class="string">&quot;Remarks&quot;</span><span class="punctuation">:</span> <span class="string">&quot;Google和YouTube走代理&quot;</span>
+<span class="punctuation">}</span></code></pre>
+<hr>
+<h2>第三部分：链式代理详解</h2>
+<h3>3.1 什么是链式代理？</h3>
+<h4>📦 多级转运的比喻</h4>
+<p>想象一下<strong>快递转运</strong>：</p>
+<pre><code class="language-text">你 → 发送包裹
+    ↓
+[第一站：香港中转站] 收到包裹
+    ↓
+转发到 [第二站：美国机场]
+    ↓
+转发到 [第三站：本地快递员]
+    ↓
+最终送达目的地</code></pre>
+<p><strong>链式代理</strong>就是让流量经过<strong>多个代理服务器</strong>的转发，每一步都是一&quot;环&quot;：</p>
+<pre><code class="language-text">你的电脑
+    ↓
+[入口节点 A] → 加密转发
+    ↓
+[中转节点 B] → 继续转发
+    ↓
+[落地节点 C] → 最终出口
+    ↓
+目标网站</code></pre>
+<h4>为什么链式代理能防风控？</h4>
+<table>
+<tr><th>单层代理</th> <th>链式代理</th></tr>
+<tr><td>你的IP → 代理服务器 → 目标</td> <td>你的IP → 入口 → 中转 → 落地 → 目标</td></tr>
+<tr><td>目标只看到代理服务器IP</td> <td>目标只看到落地节点IP</td></tr>
+<tr><td>入口IP暴露</td> <td>只有落地IP暴露</td></tr>
+</table>
+<p><strong>防风控原理</strong>：</p>
+<ol>
+<li>1. <strong>IP隔离</strong>：目标网站只能看到最终落地节点的IP</li>
+</ul>
+<ol>
+<li>2. <strong>风险分散</strong>：每一层只知道自己上下游的IP</li>
+</ul>
+<ol>
+<li>3. <strong>住宅IP落地</strong>：使用住宅IP作为落地节点，更像真实用户</li>
+</ul>
+<h3>3.2 V2rayN中配置链式代理</h3>
+<h4>方法一：通过Xray配置（推荐）</h4>
+<p>链式代理的核心是在<strong>出站配置</strong>中使用 <code>proxySettings</code> 字段：</p>
+<pre><code class="language-json"><span class="punctuation">{</span>
+  <span class="string">&quot;outbounds&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span>
+    <span class="comment">// 落地节点（最终出口）</span>
+    <span class="punctuation">{</span>
+      <span class="string">&quot;protocol&quot;</span><span class="punctuation">:</span> <span class="string">&quot;vmess&quot;</span><span class="punctuation">,</span>
+      <span class="string">&quot;tag&quot;</span><span class="punctuation">:</span> <span class="string">&quot;exit-node&quot;</span><span class="punctuation">,</span>
+      <span class="string">&quot;settings&quot;</span><span class="punctuation">:</span> <span class="punctuation">{</span>
+        <span class="string">&quot;vnext&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="punctuation">{</span>
+          <span class="string">&quot;address&quot;</span><span class="punctuation">:</span> <span class="string">&quot;exit-server.com&quot;</span><span class="punctuation">,</span>
+          <span class="string">&quot;port&quot;</span><span class="punctuation">:</span> <span class="number">443</span><span class="punctuation">,</span>
+          <span class="string">&quot;users&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="punctuation">{</span><span class="string">&quot;id&quot;</span><span class="punctuation">:</span> <span class="string">&quot;uuid-here&quot;</span><span class="punctuation">}</span><span class="punctuation">]</span>
+        <span class="punctuation">}</span><span class="punctuation">]</span>
+      <span class="punctuation">}</span>
+    <span class="punctuation">}</span><span class="punctuation">,</span>
+
+    <span class="comment">// 中转节点</span>
+    <span class="punctuation">{</span>
+      <span class="string">&quot;protocol&quot;</span><span class="punctuation">:</span> <span class="string">&quot;vmess&quot;</span><span class="punctuation">,</span>
+      <span class="string">&quot;tag&quot;</span><span class="punctuation">:</span> <span class="string">&quot;relay-node&quot;</span><span class="punctuation">,</span>
+      <span class="string">&quot;settings&quot;</span><span class="punctuation">:</span> <span class="punctuation">{</span>
+        <span class="string">&quot;vnext&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="punctuation">{</span>
+          <span class="string">&quot;address&quot;</span><span class="punctuation">:</span> <span class="string">&quot;relay-server.com&quot;</span><span class="punctuation">,</span>
+          <span class="string">&quot;port&quot;</span><span class="punctuation">:</span> <span class="number">443</span><span class="punctuation">,</span>
+          <span class="string">&quot;users&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="punctuation">{</span><span class="string">&quot;id&quot;</span><span class="punctuation">:</span> <span class="string">&quot;uuid-here&quot;</span><span class="punctuation">}</span><span class="punctuation">]</span>
+        <span class="punctuation">}</span><span class="punctuation">]</span>
+      <span class="punctuation">}</span><span class="punctuation">,</span>
+      <span class="comment">// ⭐ 关键：指定流量转发给哪个出站</span>
+      <span class="string">&quot;proxySettings&quot;</span><span class="punctuation">:</span> <span class="punctuation">{</span>
+        <span class="string">&quot;tag&quot;</span><span class="punctuation">:</span> <span class="string">&quot;exit-node&quot;</span>  <span class="comment">// 转发给落地节点</span>
+      <span class="punctuation">}</span>
+    <span class="punctuation">}</span><span class="punctuation">,</span>
+
+    <span class="comment">// 入口节点（你直连的第一个）</span>
+    <span class="punctuation">{</span>
+      <span class="string">&quot;protocol&quot;</span><span class="punctuation">:</span> <span class="string">&quot;vmess&quot;</span><span class="punctuation">,</span>
+      <span class="string">&quot;tag&quot;</span><span class="punctuation">:</span> <span class="string">&quot;entry-node&quot;</span><span class="punctuation">,</span>
+      <span class="string">&quot;settings&quot;</span><span class="punctuation">:</span> <span class="punctuation">{</span>
+        <span class="string">&quot;vnext&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="punctuation">{</span>
+          <span class="string">&quot;address&quot;</span><span class="punctuation">:</span> <span class="string">&quot;entry-server.com&quot;</span><span class="punctuation">,</span>
+          <span class="string">&quot;port&quot;</span><span class="punctuation">:</span> <span class="number">443</span><span class="punctuation">,</span>
+          <span class="string">&quot;users&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="punctuation">{</span><span class="string">&quot;id&quot;</span><span class="punctuation">:</span> <span class="string">&quot;uuid-here&quot;</span><span class="punctuation">}</span><span class="punctuation">]</span>
+        <span class="punctuation">}</span><span class="punctuation">]</span>
+      <span class="punctuation">}</span><span class="punctuation">,</span>
+      <span class="string">&quot;proxySettings&quot;</span><span class="punctuation">:</span> <span class="punctuation">{</span>
+        <span class="string">&quot;tag&quot;</span><span class="punctuation">:</span> <span class="string">&quot;relay-node&quot;</span>  <span class="comment">// 转发给中转节点</span>
+      <span class="punctuation">}</span>
+    <span class="punctuation">}</span>
+  <span class="punctuation">]</span>
+<span class="punctuation">}</span></code></pre>
+<p><strong>流量路径</strong>：</p>
+<pre><code class="language-text">你的请求 → entry-node → relay-node → exit-node → 目标网站</code></pre>
+<h4>方法二：通过V2rayN界面配置</h4>
+<p>V2rayN支持<strong>链式订阅</strong>功能：</p>
+<ol>
+<li>1. <strong>添加订阅</strong>：导入代理服务器订阅</li>
+</ul>
+<ol>
+<li>2. <strong>设置链式</strong>：</li>
+<li>右键点击服务器 → &quot;设置为链式代理&quot;</li>
+<li>选择下一跳服务器</li>
+</ul>
+<ol>
+<li>3. <strong>启动系统代理</strong>：使用链式代理作为默认出口</li>
+</ul>
+<p><strong>注意</strong>：V2rayN界面配置链式代理的功能有限，复杂配置建议使用JSON编辑。</p>
+<h3>3.3 链式代理完整案例</h3>
+<h4>案例 A：VMess（入口）→ Trojan（落地）</h4>
+<pre><code class="language-json"><span class="punctuation">{</span>
+  <span class="string">&quot;outbounds&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span>
+    <span class="comment">// 落地节点 - Trojan协议</span>
+    <span class="punctuation">{</span>
+      <span class="string">&quot;tag&quot;</span><span class="punctuation">:</span> <span class="string">&quot;trojan-exit&quot;</span><span class="punctuation">,</span>
+      <span class="string">&quot;protocol&quot;</span><span class="punctuation">:</span> <span class="string">&quot;trojan&quot;</span><span class="punctuation">,</span>
+      <span class="string">&quot;settings&quot;</span><span class="punctuation">:</span> <span class="punctuation">{</span>
+        <span class="string">&quot;servers&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="punctuation">{</span>
+          <span class="string">&quot;address&quot;</span><span class="punctuation">:</span> <span class="string">&quot;trojan-server.com&quot;</span><span class="punctuation">,</span>
+          <span class="string">&quot;port&quot;</span><span class="punctuation">:</span> <span class="number">443</span><span class="punctuation">,</span>
+          <span class="string">&quot;password&quot;</span><span class="punctuation">:</span> <span class="string">&quot;your-trojan-password&quot;</span>
+        <span class="punctuation">}</span><span class="punctuation">]</span><span class="punctuation">,</span>
+        <span class="string">&quot;streamSettings&quot;</span><span class="punctuation">:</span> <span class="punctuation">{</span>
+          <span class="string">&quot;network&quot;</span><span class="punctuation">:</span> <span class="string">&quot;tcp&quot;</span><span class="punctuation">,</span>
+          <span class="string">&quot;security&quot;</span><span class="punctuation">:</span> <span class="string">&quot;tls&quot;</span><span class="punctuation">,</span>
+          <span class="string">&quot;tlsSettings&quot;</span><span class="punctuation">:</span> <span class="punctuation">{</span>
+            <span class="string">&quot;serverName&quot;</span><span class="punctuation">:</span> <span class="string">&quot;trojan-server.com&quot;</span><span class="punctuation">,</span>
+            <span class="string">&quot;allowInsecure&quot;</span><span class="punctuation">:</span> <span class="keyword">false</span>
+          <span class="punctuation">}</span>
+        <span class="punctuation">}</span>
+      <span class="punctuation">}</span>
+    <span class="punctuation">}</span><span class="punctuation">,</span>
+
+    <span class="comment">// 入口节点 - VMess协议</span>
+    <span class="punctuation">{</span>
+      <span class="string">&quot;tag&quot;</span><span class="punctuation">:</span> <span class="string">&quot;vmess-entry&quot;</span><span class="punctuation">,</span>
+      <span class="string">&quot;protocol&quot;</span><span class="punctuation">:</span> <span class="string">&quot;vmess&quot;</span><span class="punctuation">,</span>
+      <span class="string">&quot;settings&quot;</span><span class="punctuation">:</span> <span class="punctuation">{</span>
+        <span class="string">&quot;vnext&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="punctuation">{</span>
+          <span class="string">&quot;address&quot;</span><span class="punctuation">:</span> <span class="string">&quot;vmess-server.com&quot;</span><span class="punctuation">,</span>
+          <span class="string">&quot;port&quot;</span><span class="punctuation">:</span> <span class="number">443</span><span class="punctuation">,</span>
+          <span class="string">&quot;users&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="punctuation">{</span>
+            <span class="string">&quot;id&quot;</span><span class="punctuation">:</span> <span class="string">&quot;your-uuid&quot;</span><span class="punctuation">,</span>
+            <span class="string">&quot;alterId&quot;</span><span class="punctuation">:</span> <span class="number">0</span><span class="punctuation">,</span>
+            <span class="string">&quot;security&quot;</span><span class="punctuation">:</span> <span class="string">&quot;auto&quot;</span>
+          <span class="punctuation">}</span><span class="punctuation">]</span>
+        <span class="punctuation">}</span><span class="punctuation">]</span>
+      <span class="punctuation">}</span><span class="punctuation">,</span>
+      <span class="comment">// ⭐ 关键配置：流量转发给Trojan落地节点</span>
+      <span class="string">&quot;proxySettings&quot;</span><span class="punctuation">:</span> <span class="punctuation">{</span>
+        <span class="string">&quot;tag&quot;</span><span class="punctuation">:</span> <span class="string">&quot;trojan-exit&quot;</span>
+      <span class="punctuation">}</span>
+    <span class="punctuation">}</span>
+  <span class="punctuation">]</span>
+<span class="punctuation">}</span></code></pre>
+<p><strong>V2rayN操作步骤</strong>：</p>
+<ol>
+<li>1. 添加两个服务器（VMess和Trojan）</li>
+</ul>
+<ol>
+<li>2. 手动编辑配置JSON，添加 <code>proxySettings</code></li>
+</ul>
+<ol>
+<li>3. 启用VMess服务器，流量会自动转发到Trojan</li>
+</ul>
+<h4>案例 B：Shadowsocks → VLESS+Reality</h4>
+<pre><code class="language-json"><span class="punctuation">{</span>
+  <span class="string">&quot;outbounds&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span>
+    <span class="comment">// 落地节点 - VLESS + Reality</span>
+    <span class="punctuation">{</span>
+      <span class="string">&quot;tag&quot;</span><span class="punctuation">:</span> <span class="string">&quot;vless-reality-exit&quot;</span><span class="punctuation">,</span>
+      <span class="string">&quot;protocol&quot;</span><span class="punctuation">:</span> <span class="string">&quot;vless&quot;</span><span class="punctuation">,</span>
+      <span class="string">&quot;settings&quot;</span><span class="punctuation">:</span> <span class="punctuation">{</span>
+        <span class="string">&quot;vnext&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="punctuation">{</span>
+          <span class="string">&quot;address&quot;</span><span class="punctuation">:</span> <span class="string">&quot;reality-server.com&quot;</span><span class="punctuation">,</span>
+          <span class="string">&quot;port&quot;</span><span class="punctuation">:</span> <span class="number">443</span><span class="punctuation">,</span>
+          <span class="string">&quot;users&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="punctuation">{</span>
+            <span class="string">&quot;id&quot;</span><span class="punctuation">:</span> <span class="string">&quot;your-uuid&quot;</span><span class="punctuation">,</span>
+            <span class="string">&quot;flow&quot;</span><span class="punctuation">:</span> <span class="string">&quot;xtls-rprx-vision&quot;</span><span class="punctuation">,</span>
+            <span class="string">&quot;encryption&quot;</span><span class="punctuation">:</span> <span class="string">&quot;none&quot;</span>
+          <span class="punctuation">}</span><span class="punctuation">]</span>
+        <span class="punctuation">}</span><span class="punctuation">]</span>
+      <span class="punctuation">}</span><span class="punctuation">,</span>
+      <span class="string">&quot;streamSettings&quot;</span><span class="punctuation">:</span> <span class="punctuation">{</span>
+        <span class="string">&quot;network&quot;</span><span class="punctuation">:</span> <span class="string">&quot;tcp&quot;</span><span class="punctuation">,</span>
+        <span class="string">&quot;security&quot;</span><span class="punctuation">:</span> <span class="string">&quot;reality&quot;</span><span class="punctuation">,</span>
+        <span class="string">&quot;realitySettings&quot;</span><span class="punctuation">:</span> <span class="punctuation">{</span>
+          <span class="string">&quot;dest&quot;</span><span class="punctuation">:</span> <span class="string">&quot;www.microsoft.com:443&quot;</span><span class="punctuation">,</span>  <span class="comment">// 伪装目标</span>
+          <span class="string">&quot;serverNames&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="string">&quot;www.microsoft.com&quot;</span><span class="punctuation">]</span><span class="punctuation">,</span>
+          <span class="string">&quot;privateKey&quot;</span><span class="punctuation">:</span> <span class="string">&quot;your-private-key&quot;</span><span class="punctuation">,</span>
+          <span class="string">&quot;shortIds&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="string">&quot;your-short-id&quot;</span><span class="punctuation">]</span>
+        <span class="punctuation">}</span>
+      <span class="punctuation">}</span>
+    <span class="punctuation">}</span><span class="punctuation">,</span>
+
+    <span class="comment">// 入口节点 - Shadowsocks</span>
+    <span class="punctuation">{</span>
+      <span class="string">&quot;tag&quot;</span><span class="punctuation">:</span> <span class="string">&quot;ss-entry&quot;</span><span class="punctuation">,</span>
+      <span class="string">&quot;protocol&quot;</span><span class="punctuation">:</span> <span class="string">&quot;shadowsocks&quot;</span><span class="punctuation">,</span>
+      <span class="string">&quot;settings&quot;</span><span class="punctuation">:</span> <span class="punctuation">{</span>
+        <span class="string">&quot;servers&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="punctuation">{</span>
+          <span class="string">&quot;address&quot;</span><span class="punctuation">:</span> <span class="string">&quot;ss-server.com&quot;</span><span class="punctuation">,</span>
+          <span class="string">&quot;port&quot;</span><span class="punctuation">:</span> <span class="number">8388</span><span class="punctuation">,</span>
+          <span class="string">&quot;method&quot;</span><span class="punctuation">:</span> <span class="string">&quot;aes-256-gcm&quot;</span><span class="punctuation">,</span>
+          <span class="string">&quot;password&quot;</span><span class="punctuation">:</span> <span class="string">&quot;your-ss-password&quot;</span>
+        <span class="punctuation">}</span><span class="punctuation">]</span>
+      <span class="punctuation">}</span><span class="punctuation">,</span>
+      <span class="string">&quot;proxySettings&quot;</span><span class="punctuation">:</span> <span class="punctuation">{</span>
+        <span class="string">&quot;tag&quot;</span><span class="punctuation">:</span> <span class="string">&quot;vless-reality-exit&quot;</span>
+      <span class="punctuation">}</span>
+    <span class="punctuation">}</span>
+  <span class="punctuation">]</span>
+<span class="punctuation">}</span></code></pre>
+<h4>案例 C：自建中转 VPS → 商业机场落地</h4>
+<pre><code class="language-json"><span class="punctuation">{</span>
+  <span class="string">&quot;outbounds&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span>
+    <span class="comment">// 商业机场落地节点</span>
+    <span class="punctuation">{</span>
+      <span class="string">&quot;tag&quot;</span><span class="punctuation">:</span> <span class="string">&quot;airport-exit&quot;</span><span class="punctuation">,</span>
+      <span class="string">&quot;protocol&quot;</span><span class="punctuation">:</span> <span class="string">&quot;vmess&quot;</span><span class="punctuation">,</span>
+      <span class="string">&quot;settings&quot;</span><span class="punctuation">:</span> <span class="punctuation">{</span>
+        <span class="string">&quot;vnext&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="punctuation">{</span>
+          <span class="string">&quot;address&quot;</span><span class="punctuation">:</span> <span class="string">&quot;airport.com&quot;</span><span class="punctuation">,</span>
+          <span class="string">&quot;port&quot;</span><span class="punctuation">:</span> <span class="number">443</span><span class="punctuation">,</span>
+          <span class="string">&quot;users&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="punctuation">{</span><span class="string">&quot;id&quot;</span><span class="punctuation">:</span> <span class="string">&quot;airport-uuid&quot;</span><span class="punctuation">}</span><span class="punctuation">]</span>
+        <span class="punctuation">}</span><span class="punctuation">]</span>
+      <span class="punctuation">}</span>
+    <span class="punctuation">}</span><span class="punctuation">,</span>
+
+    <span class="comment">// 自建中转VPS（使用WireGuard连接）</span>
+    <span class="punctuation">{</span>
+      <span class="string">&quot;tag&quot;</span><span class="punctuation">:</span> <span class="string">&quot;self-relay&quot;</span><span class="punctuation">,</span>
+      <span class="string">&quot;protocol&quot;</span><span class="punctuation">:</span> <span class="string">&quot;wireguard&quot;</span><span class="punctuation">,</span>
+      <span class="string">&quot;settings&quot;</span><span class="punctuation">:</span> <span class="punctuation">{</span>
+        <span class="string">&quot;secretKey&quot;</span><span class="punctuation">:</span> <span class="string">&quot;your-private-key&quot;</span><span class="punctuation">,</span>
+        <span class="string">&quot;peers&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="punctuation">{</span>
+          <span class="string">&quot;publicKey&quot;</span><span class="punctuation">:</span> <span class="string">&quot;server-public-key&quot;</span><span class="punctuation">,</span>
+          <span class="string">&quot;endpoint&quot;</span><span class="punctuation">:</span> <span class="string">&quot;your-vps-ip:51820&quot;</span>
+        <span class="punctuation">}</span><span class="punctuation">]</span><span class="punctuation">,</span>
+        <span class="string">&quot;reserved&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="number">0</span><span class="punctuation">,</span> <span class="number">0</span><span class="punctuation">,</span> <span class="number">0</span><span class="punctuation">]</span><span class="punctuation">,</span>
+        <span class="string">&quot;mtu&quot;</span><span class="punctuation">:</span> <span class="number">1420</span>
+      <span class="punctuation">}</span><span class="punctuation">,</span>
+      <span class="string">&quot;proxySettings&quot;</span><span class="punctuation">:</span> <span class="punctuation">{</span>
+        <span class="string">&quot;tag&quot;</span><span class="punctuation">:</span> <span class="string">&quot;airport-exit&quot;</span>
+      <span class="punctuation">}</span>
+    <span class="punctuation">}</span>
+  <span class="punctuation">]</span>
+<span class="punctuation">}</span></code></pre>
+<h4>案例 D：双重链式（A → B → C）</h4>
+<pre><code class="language-json"><span class="punctuation">{</span>
+  <span class="string">&quot;outbounds&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span>
+    <span class="comment">// 第三跳：落地节点</span>
+    <span class="punctuation">{</span>
+      <span class="string">&quot;tag&quot;</span><span class="punctuation">:</span> <span class="string">&quot;hop-3-exit&quot;</span><span class="punctuation">,</span>
+      <span class="string">&quot;protocol&quot;</span><span class="punctuation">:</span> <span class="string">&quot;trojan&quot;</span><span class="punctuation">,</span>
+      <span class="string">&quot;settings&quot;</span><span class="punctuation">:</span> <span class="punctuation">{</span>
+        <span class="string">&quot;servers&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="punctuation">{</span>
+          <span class="string">&quot;address&quot;</span><span class="punctuation">:</span> <span class="string">&quot;node-c.com&quot;</span><span class="punctuation">,</span>
+          <span class="string">&quot;port&quot;</span><span class="punctuation">:</span> <span class="number">443</span><span class="punctuation">,</span>
+          <span class="string">&quot;password&quot;</span><span class="punctuation">:</span> <span class="string">&quot;password-c&quot;</span>
+        <span class="punctuation">}</span><span class="punctuation">]</span>
+      <span class="punctuation">}</span>
+    <span class="punctuation">}</span><span class="punctuation">,</span>
+
+    <span class="comment">// 第二跳：中转节点</span>
+    <span class="punctuation">{</span>
+      <span class="string">&quot;tag&quot;</span><span class="punctuation">:</span> <span class="string">&quot;hop-2-relay&quot;</span><span class="punctuation">,</span>
+      <span class="string">&quot;protocol&quot;</span><span class="punctuation">:</span> <span class="string">&quot;vmess&quot;</span><span class="punctuation">,</span>
+      <span class="string">&quot;settings&quot;</span><span class="punctuation">:</span> <span class="punctuation">{</span>
+        <span class="string">&quot;vnext&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="punctuation">{</span>
+          <span class="string">&quot;address&quot;</span><span class="punctuation">:</span> <span class="string">&quot;node-b.com&quot;</span><span class="punctuation">,</span>
+          <span class="string">&quot;port&quot;</span><span class="punctuation">:</span> <span class="number">443</span><span class="punctuation">,</span>
+          <span class="string">&quot;users&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="punctuation">{</span><span class="string">&quot;id&quot;</span><span class="punctuation">:</span> <span class="string">&quot;uuid-b&quot;</span><span class="punctuation">}</span><span class="punctuation">]</span>
+        <span class="punctuation">}</span><span class="punctuation">]</span>
+      <span class="punctuation">}</span><span class="punctuation">,</span>
+      <span class="string">&quot;proxySettings&quot;</span><span class="punctuation">:</span> <span class="punctuation">{</span>
+        <span class="string">&quot;tag&quot;</span><span class="punctuation">:</span> <span class="string">&quot;hop-3-exit&quot;</span>
+      <span class="punctuation">}</span>
+    <span class="punctuation">}</span><span class="punctuation">,</span>
+
+    <span class="comment">// 第一跳：入口节点</span>
+    <span class="punctuation">{</span>
+      <span class="string">&quot;tag&quot;</span><span class="punctuation">:</span> <span class="string">&quot;hop-1-entry&quot;</span><span class="punctuation">,</span>
+      <span class="string">&quot;protocol&quot;</span><span class="punctuation">:</span> <span class="string">&quot;shadowsocks&quot;</span><span class="punctuation">,</span>
+      <span class="string">&quot;settings&quot;</span><span class="punctuation">:</span> <span class="punctuation">{</span>
+        <span class="string">&quot;servers&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="punctuation">{</span>
+          <span class="string">&quot;address&quot;</span><span class="punctuation">:</span> <span class="string">&quot;node-a.com&quot;</span><span class="punctuation">,</span>
+          <span class="string">&quot;port&quot;</span><span class="punctuation">:</span> <span class="number">8388</span><span class="punctuation">,</span>
+          <span class="string">&quot;password&quot;</span><span class="punctuation">:</span> <span class="string">&quot;password-a&quot;</span>
+        <span class="punctuation">}</span><span class="punctuation">]</span>
+      <span class="punctuation">}</span><span class="punctuation">,</span>
+      <span class="string">&quot;proxySettings&quot;</span><span class="punctuation">:</span> <span class="punctuation">{</span>
+        <span class="string">&quot;tag&quot;</span><span class="punctuation">:</span> <span class="string">&quot;hop-2-relay&quot;</span>
+      <span class="punctuation">}</span>
+    <span class="punctuation">}</span>
+  <span class="punctuation">]</span>
+<span class="punctuation">}</span></code></pre>
+<p><strong>流量路径</strong>：</p>
+<pre><code class="language-text">你的请求 → hop-<span class="number">1</span>(SS) → hop-<span class="number">2</span>(VMess) → hop-<span class="number">3</span>(Trojan) → 目标</code></pre>
+<h4>案例 E：针对Google服务的专用链路</h4>
+<pre><code class="language-json"><span class="punctuation">{</span>
+  <span class="string">&quot;outbounds&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span>
+    <span class="comment">// Google专用落地（住宅IP）</span>
+    <span class="punctuation">{</span>
+      <span class="string">&quot;tag&quot;</span><span class="punctuation">:</span> <span class="string">&quot;google-residential-exit&quot;</span><span class="punctuation">,</span>
+      <span class="string">&quot;protocol&quot;</span><span class="punctuation">:</span> <span class="string">&quot;trojan&quot;</span><span class="punctuation">,</span>
+      <span class="string">&quot;settings&quot;</span><span class="punctuation">:</span> <span class="punctuation">{</span>
+        <span class="string">&quot;servers&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="punctuation">{</span>
+          <span class="string">&quot;address&quot;</span><span class="punctuation">:</span> <span class="string">&quot;residential-ip.com&quot;</span><span class="punctuation">,</span>
+          <span class="string">&quot;port&quot;</span><span class="punctuation">:</span> <span class="number">443</span><span class="punctuation">,</span>
+          <span class="string">&quot;password&quot;</span><span class="punctuation">:</span> <span class="string">&quot;your-password&quot;</span>
+        <span class="punctuation">}</span><span class="punctuation">]</span>
+      <span class="punctuation">}</span>
+    <span class="punctuation">}</span><span class="punctuation">,</span>
+
+    <span class="comment">// 通用代理出口</span>
+    <span class="punctuation">{</span>
+      <span class="string">&quot;tag&quot;</span><span class="punctuation">:</span> <span class="string">&quot;general-proxy&quot;</span><span class="punctuation">,</span>
+      <span class="string">&quot;protocol&quot;</span><span class="punctuation">:</span> <span class="string">&quot;vmess&quot;</span><span class="punctuation">,</span>
+      <span class="string">&quot;settings&quot;</span><span class="punctuation">:</span> <span class="punctuation">{</span>
+        <span class="string">&quot;vnext&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="punctuation">{</span>
+          <span class="string">&quot;address&quot;</span><span class="punctuation">:</span> <span class="string">&quot;general-server.com&quot;</span><span class="punctuation">,</span>
+          <span class="string">&quot;port&quot;</span><span class="punctuation">:</span> <span class="number">443</span><span class="punctuation">,</span>
+          <span class="string">&quot;users&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="punctuation">{</span><span class="string">&quot;id&quot;</span><span class="punctuation">:</span> <span class="string">&quot;general-uuid&quot;</span><span class="punctuation">}</span><span class="punctuation">]</span>
+        <span class="punctuation">}</span><span class="punctuation">]</span>
+      <span class="punctuation">}</span>
+    <span class="punctuation">}</span>
+  <span class="punctuation">]</span><span class="punctuation">,</span>
+  <span class="string">&quot;routing&quot;</span><span class="punctuation">:</span> <span class="punctuation">{</span>
+    <span class="string">&quot;domainStrategy&quot;</span><span class="punctuation">:</span> <span class="string">&quot;IPIfNonMatch&quot;</span><span class="punctuation">,</span>
+    <span class="string">&quot;rules&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span>
+      <span class="comment">// Google服务走专用链路</span>
+      <span class="punctuation">{</span>
+        <span class="string">&quot;type&quot;</span><span class="punctuation">:</span> <span class="string">&quot;field&quot;</span><span class="punctuation">,</span>
+        <span class="string">&quot;domain&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="string">&quot;geosite:google&quot;</span><span class="punctuation">]</span><span class="punctuation">,</span>
+        <span class="string">&quot;outboundTag&quot;</span><span class="punctuation">:</span> <span class="string">&quot;google-residential-exit&quot;</span>
+      <span class="punctuation">}</span><span class="punctuation">,</span>
+      <span class="comment">// Antigravity相关域名也走专用链路</span>
+      <span class="punctuation">{</span>
+        <span class="string">&quot;type&quot;</span><span class="punctuation">:</span> <span class="string">&quot;field&quot;</span><span class="punctuation">,</span>
+        <span class="string">&quot;domain&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="string">&quot;googleapis.com&quot;</span><span class="punctuation">,</span> <span class="string">&quot;gstatic.com&quot;</span><span class="punctuation">]</span><span class="punctuation">,</span>
+        <span class="string">&quot;outboundTag&quot;</span><span class="punctuation">:</span> <span class="string">&quot;google-residential-exit&quot;</span>
+      <span class="punctuation">}</span><span class="punctuation">,</span>
+      <span class="comment">// 其他流量走通用代理</span>
+      <span class="punctuation">{</span>
+        <span class="string">&quot;type&quot;</span><span class="punctuation">:</span> <span class="string">&quot;field&quot;</span><span class="punctuation">,</span>
+        <span class="string">&quot;network&quot;</span><span class="punctuation">:</span> <span class="string">&quot;tcp,udp&quot;</span><span class="punctuation">,</span>
+        <span class="string">&quot;outboundTag&quot;</span><span class="punctuation">:</span> <span class="string">&quot;general-proxy&quot;</span>
+      <span class="punctuation">}</span>
+    <span class="punctuation">]</span>
+  <span class="punctuation">}</span>
+<span class="punctuation">}</span></code></pre>
+<hr>
+<h2>第四部分：针对用户场景的完整配置方案</h2>
+<h3>4.1 场景需求分析</h3>
+<table>
+<tr><th>场景</th> <th>需求</th> <th>路由策略</th></tr>
+<tr><td>Antigravity（Google产品）</td> <td>防风控，始终使用美国IP</td> <td>专用链式代理</td></tr>
+<tr><td>飞书</td> <td>国内直连，速度快</td> <td>直连规则</td></tr>
+<tr><td>Claude Code CLI</td> <td>走代理稳定访问</td> <td>代理规则</td></tr>
+<tr><td>Hermes</td> <td>走代理</td> <td>代理规则</td></tr>
+<tr><td>国内网站</td> <td>直连</td> <td>直连规则</td></tr>
+<tr><td>国外网站</td> <td>走代理</td> <td>代理规则</td></tr>
+</table>
+<h3>4.2 完整路由配置JSON</h3>
+<pre><code class="language-json"><span class="punctuation">{</span>
+  <span class="string">&quot;routing&quot;</span><span class="punctuation">:</span> <span class="punctuation">{</span>
+    <span class="string">&quot;domainStrategy&quot;</span><span class="punctuation">:</span> <span class="string">&quot;IPIfNonMatch&quot;</span><span class="punctuation">,</span>
+    <span class="string">&quot;rules&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span>
+      <span class="comment">// ======== 第一优先级：特殊服务 ========</span>
+
+      <span class="comment">// 1. 飞书/Lark 相关域名 - 直连</span>
+      <span class="punctuation">{</span>
+        <span class="string">&quot;type&quot;</span><span class="punctuation">:</span> <span class="string">&quot;field&quot;</span><span class="punctuation">,</span>
+        <span class="string">&quot;outboundTag&quot;</span><span class="punctuation">:</span> <span class="string">&quot;direct&quot;</span><span class="punctuation">,</span>
+        <span class="string">&quot;domain&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span>
+          <span class="comment">// 飞书国内版域名</span>
+          <span class="string">&quot;domain:feishu.cn&quot;</span><span class="punctuation">,</span>
+          <span class="string">&quot;domain:feishu.net&quot;</span><span class="punctuation">,</span>
+          <span class="string">&quot;domain:feishucdn.com&quot;</span><span class="punctuation">,</span>
+          <span class="string">&quot;domain:larksuite.com&quot;</span><span class="punctuation">,</span>
+          <span class="string">&quot;domain:feishu-boe.com&quot;</span><span class="punctuation">,</span>
+          <span class="string">&quot;domain:feishu-ecc.com&quot;</span><span class="punctuation">,</span>
+          <span class="string">&quot;open.feishu.cn&quot;</span><span class="punctuation">,</span>
+          <span class="string">&quot;www.feishu.cn&quot;</span><span class="punctuation">,</span>
+          <span class="string">&quot;feishu.cn&quot;</span><span class="punctuation">,</span>
+          <span class="comment">// 飞书相关API域名</span>
+          <span class="string">&quot;domain:bytedance.com&quot;</span><span class="punctuation">,</span>
+          <span class="string">&quot;domain:byteimg.com&quot;</span><span class="punctuation">,</span>
+          <span class="string">&quot;domain:pstatp.com&quot;</span>
+        <span class="punctuation">]</span><span class="punctuation">,</span>
+        <span class="string">&quot;enabled&quot;</span><span class="punctuation">:</span> <span class="keyword">true</span><span class="punctuation">,</span>
+        <span class="string">&quot;remarks&quot;</span><span class="punctuation">:</span> <span class="string">&quot;飞书直连&quot;</span>
+      <span class="punctuation">}</span><span class="punctuation">,</span>
+
+      <span class="comment">// 2. Claude/Anthropic 相关域名 - 走专用代理</span>
+      <span class="punctuation">{</span>
+        <span class="string">&quot;type&quot;</span><span class="punctuation">:</span> <span class="string">&quot;field&quot;</span><span class="punctuation">,</span>
+        <span class="string">&quot;outboundTag&quot;</span><span class="punctuation">:</span> <span class="string">&quot;claude-proxy&quot;</span><span class="punctuation">,</span>
+        <span class="string">&quot;domain&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span>
+          <span class="comment">// Claude主站</span>
+          <span class="string">&quot;domain:claude.ai&quot;</span><span class="punctuation">,</span>
+          <span class="string">&quot;domain:anthropic.com&quot;</span><span class="punctuation">,</span>
+          <span class="comment">// Claude API</span>
+          <span class="string">&quot;domain:api.anthropic.com&quot;</span><span class="punctuation">,</span>
+          <span class="string">&quot;domain:a-api.anthropic.com&quot;</span><span class="punctuation">,</span>
+          <span class="comment">// Claude控制台</span>
+          <span class="string">&quot;domain:console.anthropic.com&quot;</span><span class="punctuation">,</span>
+          <span class="comment">// Claude文档</span>
+          <span class="string">&quot;domain:docs.anthropic.com&quot;</span><span class="punctuation">,</span>
+          <span class="comment">// Claude Code</span>
+          <span class="string">&quot;domain:code.claude.com&quot;</span>
+        <span class="punctuation">]</span><span class="punctuation">,</span>
+        <span class="string">&quot;enabled&quot;</span><span class="punctuation">:</span> <span class="keyword">true</span><span class="punctuation">,</span>
+        <span class="string">&quot;remarks&quot;</span><span class="punctuation">:</span> <span class="string">&quot;Claude/Anthropic走专用代理&quot;</span>
+      <span class="punctuation">}</span><span class="punctuation">,</span>
+
+      <span class="comment">// 3. Hermes相关 - 走代理</span>
+      <span class="punctuation">{</span>
+        <span class="string">&quot;type&quot;</span><span class="punctuation">:</span> <span class="string">&quot;field&quot;</span><span class="punctuation">,</span>
+        <span class="string">&quot;outboundTag&quot;</span><span class="punctuation">:</span> <span class="string">&quot;proxy&quot;</span><span class="punctuation">,</span>
+        <span class="string">&quot;domain&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span>
+          <span class="string">&quot;domain:hermesapp.com&quot;</span><span class="punctuation">,</span>
+          <span class="string">&quot;domain:hermes.com&quot;</span><span class="punctuation">,</span>
+          <span class="comment">// 根据实际Hermes使用情况添加域名</span>
+        <span class="punctuation">]</span><span class="punctuation">,</span>
+        <span class="string">&quot;enabled&quot;</span><span class="punctuation">:</span> <span class="keyword">true</span><span class="punctuation">,</span>
+        <span class="string">&quot;remarks&quot;</span><span class="punctuation">:</span> <span class="string">&quot;Hermes走代理&quot;</span>
+      <span class="punctuation">}</span><span class="punctuation">,</span>
+
+      <span class="comment">// 4. Google/Antigravity 专用链路</span>
+      <span class="punctuation">{</span>
+        <span class="string">&quot;type&quot;</span><span class="punctuation">:</span> <span class="string">&quot;field&quot;</span><span class="punctuation">,</span>
+        <span class="string">&quot;outboundTag&quot;</span><span class="punctuation">:</span> <span class="string">&quot;google-chain-proxy&quot;</span><span class="punctuation">,</span>
+        <span class="string">&quot;domain&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span>
+          <span class="comment">// Google服务域名</span>
+          <span class="string">&quot;geosite:google&quot;</span><span class="punctuation">,</span>
+          <span class="comment">// Google API和CDN</span>
+          <span class="string">&quot;domain:googleapis.com&quot;</span><span class="punctuation">,</span>
+          <span class="string">&quot;domain:googleusercontent.com&quot;</span><span class="punctuation">,</span>
+          <span class="string">&quot;domain:gstatic.com&quot;</span><span class="punctuation">,</span>
+          <span class="string">&quot;domain:ggpht.com&quot;</span><span class="punctuation">,</span>
+          <span class="string">&quot;domain:youtube.com&quot;</span><span class="punctuation">,</span>
+          <span class="string">&quot;domain:ytimg.com&quot;</span><span class="punctuation">,</span>
+          <span class="string">&quot;domain:youtu.be&quot;</span>
+        <span class="punctuation">]</span><span class="punctuation">,</span>
+        <span class="string">&quot;enabled&quot;</span><span class="punctuation">:</span> <span class="keyword">true</span><span class="punctuation">,</span>
+        <span class="string">&quot;remarks&quot;</span><span class="punctuation">:</span> <span class="string">&quot;Google/Antigravity专用链式代理&quot;</span>
+      <span class="punctuation">}</span><span class="punctuation">,</span>
+
+      <span class="comment">// ======== 第二优先级：基础分流 ========</span>
+
+      <span class="comment">// 5. 局域网地址 - 直连</span>
+      <span class="punctuation">{</span>
+        <span class="string">&quot;type&quot;</span><span class="punctuation">:</span> <span class="string">&quot;field&quot;</span><span class="punctuation">,</span>
+        <span class="string">&quot;outboundTag&quot;</span><span class="punctuation">:</span> <span class="string">&quot;direct&quot;</span><span class="punctuation">,</span>
+        <span class="string">&quot;ip&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="string">&quot;geoip:private&quot;</span><span class="punctuation">]</span><span class="punctuation">,</span>
+        <span class="string">&quot;enabled&quot;</span><span class="punctuation">:</span> <span class="keyword">true</span><span class="punctuation">,</span>
+        <span class="string">&quot;remarks&quot;</span><span class="punctuation">:</span> <span class="string">&quot;局域网直连&quot;</span>
+      <span class="punctuation">}</span><span class="punctuation">,</span>
+
+      <span class="comment">// 6. 局域网域名 - 直连</span>
+      <span class="punctuation">{</span>
+        <span class="string">&quot;type&quot;</span><span class="punctuation">:</span> <span class="string">&quot;field&quot;</span><span class="punctuation">,</span>
+        <span class="string">&quot;outboundTag&quot;</span><span class="punctuation">:</span> <span class="string">&quot;direct&quot;</span><span class="punctuation">,</span>
+        <span class="string">&quot;domain&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="string">&quot;geosite:private&quot;</span><span class="punctuation">]</span><span class="punctuation">,</span>
+        <span class="string">&quot;enabled&quot;</span><span class="punctuation">:</span> <span class="keyword">true</span><span class="punctuation">,</span>
+        <span class="string">&quot;remarks&quot;</span><span class="punctuation">:</span> <span class="string">&quot;私有域名直连&quot;</span>
+      <span class="punctuation">}</span><span class="punctuation">,</span>
+
+      <span class="comment">// 7. 中国大陆IP - 直连</span>
+      <span class="punctuation">{</span>
+        <span class="string">&quot;type&quot;</span><span class="punctuation">:</span> <span class="string">&quot;field&quot;</span><span class="punctuation">,</span>
+        <span class="string">&quot;outboundTag&quot;</span><span class="punctuation">:</span> <span class="string">&quot;direct&quot;</span><span class="punctuation">,</span>
+        <span class="string">&quot;ip&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="string">&quot;geoip:cn&quot;</span><span class="punctuation">]</span><span class="punctuation">,</span>
+        <span class="string">&quot;enabled&quot;</span><span class="punctuation">:</span> <span class="keyword">true</span><span class="punctuation">,</span>
+        <span class="string">&quot;remarks&quot;</span><span class="punctuation">:</span> <span class="string">&quot;中国IP直连&quot;</span>
+      <span class="punctuation">}</span><span class="punctuation">,</span>
+
+      <span class="comment">// 8. 中国大陆域名 - 直连</span>
+      <span class="punctuation">{</span>
+        <span class="string">&quot;type&quot;</span><span class="punctuation">:</span> <span class="string">&quot;field&quot;</span><span class="punctuation">,</span>
+        <span class="string">&quot;outboundTag&quot;</span><span class="punctuation">:</span> <span class="string">&quot;direct&quot;</span><span class="punctuation">,</span>
+        <span class="string">&quot;domain&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="string">&quot;geosite:cn&quot;</span><span class="punctuation">]</span><span class="punctuation">,</span>
+        <span class="string">&quot;enabled&quot;</span><span class="punctuation">:</span> <span class="keyword">true</span><span class="punctuation">,</span>
+        <span class="string">&quot;remarks&quot;</span><span class="punctuation">:</span> <span class="string">&quot;中国域名直连&quot;</span>
+      <span class="punctuation">}</span><span class="punctuation">,</span>
+
+      <span class="comment">// ======== 兜底规则 ========</span>
+
+      <span class="comment">// 9. 其他所有流量 - 走代理</span>
+      <span class="punctuation">{</span>
+        <span class="string">&quot;type&quot;</span><span class="punctuation">:</span> <span class="string">&quot;field&quot;</span><span class="punctuation">,</span>
+        <span class="string">&quot;port&quot;</span><span class="punctuation">:</span> <span class="string">&quot;0-65535&quot;</span><span class="punctuation">,</span>
+        <span class="string">&quot;outboundTag&quot;</span><span class="punctuation">:</span> <span class="string">&quot;proxy&quot;</span><span class="punctuation">,</span>
+        <span class="string">&quot;enabled&quot;</span><span class="punctuation">:</span> <span class="keyword">true</span><span class="punctuation">,</span>
+        <span class="string">&quot;remarks&quot;</span><span class="punctuation">:</span> <span class="string">&quot;默认代理&quot;</span>
+      <span class="punctuation">}</span>
+    <span class="punctuation">]</span>
+  <span class="punctuation">}</span><span class="punctuation">,</span>
+
+  <span class="comment">// 出站配置（含链式代理）</span>
+  <span class="string">&quot;outbounds&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span>
+    <span class="comment">// 1. Google专用链式代理出口</span>
+    <span class="punctuation">{</span>
+      <span class="string">&quot;tag&quot;</span><span class="punctuation">:</span> <span class="string">&quot;google-chain-proxy&quot;</span><span class="punctuation">,</span>
+      <span class="string">&quot;protocol&quot;</span><span class="punctuation">:</span> <span class="string">&quot;vmess&quot;</span><span class="punctuation">,</span>  <span class="comment">// 或其他协议</span>
+      <span class="string">&quot;settings&quot;</span><span class="punctuation">:</span> <span class="punctuation">{</span>
+        <span class="string">&quot;vnext&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="punctuation">{</span>
+          <span class="string">&quot;address&quot;</span><span class="punctuation">:</span> <span class="string">&quot;your-entry-server.com&quot;</span><span class="punctuation">,</span>
+          <span class="string">&quot;port&quot;</span><span class="punctuation">:</span> <span class="number">443</span><span class="punctuation">,</span>
+          <span class="string">&quot;users&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="punctuation">{</span><span class="string">&quot;id&quot;</span><span class="punctuation">:</span> <span class="string">&quot;your-uuid&quot;</span><span class="punctuation">}</span><span class="punctuation">]</span>
+        <span class="punctuation">}</span><span class="punctuation">]</span>
+      <span class="punctuation">}</span><span class="punctuation">,</span>
+      <span class="comment">// ⭐ 关键：指定下一跳</span>
+      <span class="string">&quot;proxySettings&quot;</span><span class="punctuation">:</span> <span class="punctuation">{</span>
+        <span class="string">&quot;tag&quot;</span><span class="punctuation">:</span> <span class="string">&quot;google-relay-node&quot;</span>  <span class="comment">// 转发到中转节点</span>
+      <span class="punctuation">}</span>
+    <span class="punctuation">}</span><span class="punctuation">,</span>
+
+    <span class="comment">// 2. Google中转节点</span>
+    <span class="punctuation">{</span>
+      <span class="string">&quot;tag&quot;</span><span class="punctuation">:</span> <span class="string">&quot;google-relay-node&quot;</span><span class="punctuation">,</span>
+      <span class="string">&quot;protocol&quot;</span><span class="punctuation">:</span> <span class="string">&quot;vmess&quot;</span><span class="punctuation">,</span>
+      <span class="string">&quot;settings&quot;</span><span class="punctuation">:</span> <span class="punctuation">{</span>
+        <span class="string">&quot;vnext&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="punctuation">{</span>
+          <span class="string">&quot;address&quot;</span><span class="punctuation">:</span> <span class="string">&quot;your-relay-server.com&quot;</span><span class="punctuation">,</span>
+          <span class="string">&quot;port&quot;</span><span class="punctuation">:</span> <span class="number">443</span><span class="punctuation">,</span>
+          <span class="string">&quot;users&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="punctuation">{</span><span class="string">&quot;id&quot;</span><span class="punctuation">:</span> <span class="string">&quot;your-uuid&quot;</span><span class="punctuation">}</span><span class="punctuation">]</span>
+        <span class="punctuation">}</span><span class="punctuation">]</span>
+      <span class="punctuation">}</span><span class="punctuation">,</span>
+      <span class="string">&quot;proxySettings&quot;</span><span class="punctuation">:</span> <span class="punctuation">{</span>
+        <span class="string">&quot;tag&quot;</span><span class="punctuation">:</span> <span class="string">&quot;google-exit-node&quot;</span>  <span class="comment">// 转发到落地节点</span>
+      <span class="punctuation">}</span>
+    <span class="punctuation">}</span><span class="punctuation">,</span>
+
+    <span class="comment">// 3. Google落地节点（住宅IP）</span>
+    <span class="punctuation">{</span>
+      <span class="string">&quot;tag&quot;</span><span class="punctuation">:</span> <span class="string">&quot;google-exit-node&quot;</span><span class="punctuation">,</span>
+      <span class="string">&quot;protocol&quot;</span><span class="punctuation">:</span> <span class="string">&quot;trojan&quot;</span><span class="punctuation">,</span>  <span class="comment">// 建议使用Trojan或其他协议</span>
+      <span class="string">&quot;settings&quot;</span><span class="punctuation">:</span> <span class="punctuation">{</span>
+        <span class="string">&quot;servers&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="punctuation">{</span>
+          <span class="string">&quot;address&quot;</span><span class="punctuation">:</span> <span class="string">&quot;your-residential-ip.com&quot;</span><span class="punctuation">,</span>
+          <span class="string">&quot;port&quot;</span><span class="punctuation">:</span> <span class="number">443</span><span class="punctuation">,</span>
+          <span class="string">&quot;password&quot;</span><span class="punctuation">:</span> <span class="string">&quot;your-password&quot;</span>
+        <span class="punctuation">}</span><span class="punctuation">]</span>
+      <span class="punctuation">}</span>
+    <span class="punctuation">}</span><span class="punctuation">,</span>
+
+    <span class="comment">// 4. Claude专用代理</span>
+    <span class="punctuation">{</span>
+      <span class="string">&quot;tag&quot;</span><span class="punctuation">:</span> <span class="string">&quot;claude-proxy&quot;</span><span class="punctuation">,</span>
+      <span class="string">&quot;protocol&quot;</span><span class="punctuation">:</span> <span class="string">&quot;vmess&quot;</span><span class="punctuation">,</span>
+      <span class="string">&quot;settings&quot;</span><span class="punctuation">:</span> <span class="punctuation">{</span>
+        <span class="string">&quot;vnext&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="punctuation">{</span>
+          <span class="string">&quot;address&quot;</span><span class="punctuation">:</span> <span class="string">&quot;claude-server.com&quot;</span><span class="punctuation">,</span>
+          <span class="string">&quot;port&quot;</span><span class="punctuation">:</span> <span class="number">443</span><span class="punctuation">,</span>
+          <span class="string">&quot;users&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="punctuation">{</span><span class="string">&quot;id&quot;</span><span class="punctuation">:</span> <span class="string">&quot;claude-uuid&quot;</span><span class="punctuation">}</span><span class="punctuation">]</span>
+        <span class="punctuation">}</span><span class="punctuation">]</span>
+      <span class="punctuation">}</span>
+    <span class="punctuation">}</span><span class="punctuation">,</span>
+
+    <span class="comment">// 5. 通用代理</span>
+    <span class="punctuation">{</span>
+      <span class="string">&quot;tag&quot;</span><span class="punctuation">:</span> <span class="string">&quot;proxy&quot;</span><span class="punctuation">,</span>
+      <span class="string">&quot;protocol&quot;</span><span class="punctuation">:</span> <span class="string">&quot;vmess&quot;</span><span class="punctuation">,</span>
+      <span class="string">&quot;settings&quot;</span><span class="punctuation">:</span> <span class="punctuation">{</span>
+        <span class="string">&quot;vnext&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="punctuation">{</span>
+          <span class="string">&quot;address&quot;</span><span class="punctuation">:</span> <span class="string">&quot;general-server.com&quot;</span><span class="punctuation">,</span>
+          <span class="string">&quot;port&quot;</span><span class="punctuation">:</span> <span class="number">443</span><span class="punctuation">,</span>
+          <span class="string">&quot;users&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="punctuation">{</span><span class="string">&quot;id&quot;</span><span class="punctuation">:</span> <span class="string">&quot;general-uuid&quot;</span><span class="punctuation">}</span><span class="punctuation">]</span>
+        <span class="punctuation">}</span><span class="punctuation">]</span>
+      <span class="punctuation">}</span>
+    <span class="punctuation">}</span><span class="punctuation">,</span>
+
+    <span class="comment">// 6. 直连</span>
+    <span class="punctuation">{</span>
+      <span class="string">&quot;tag&quot;</span><span class="punctuation">:</span> <span class="string">&quot;direct&quot;</span><span class="punctuation">,</span>
+      <span class="string">&quot;protocol&quot;</span><span class="punctuation">:</span> <span class="string">&quot;freedom&quot;</span>
+    <span class="punctuation">}</span><span class="punctuation">,</span>
+
+    <span class="comment">// 7. 阻断</span>
+    <span class="punctuation">{</span>
+      <span class="string">&quot;tag&quot;</span><span class="punctuation">:</span> <span class="string">&quot;block&quot;</span><span class="punctuation">,</span>
+      <span class="string">&quot;protocol&quot;</span><span class="punctuation">:</span> <span class="string">&quot;blackhole&quot;</span>
+    <span class="punctuation">}</span>
+  <span class="punctuation">]</span>
+<span class="punctuation">}</span></code></pre>
+<h3>4.3 规则顺序解释</h3>
+<pre><code class="language-text">[<span class="number">1</span>] 飞书直连 ← 最特殊，优先匹配
+    ↓
+[<span class="number">2</span>] Claude专用代理
+    ↓
+[<span class="number">3</span>] Hermes代理
+    ↓
+[<span class="number">4</span>] Google专用链路 ← 防风控关键
+    ↓
+[<span class="number">5</span>] 局域网直连
+    ↓
+[<span class="number">6</span>] 私有域名直连
+    ↓
+[<span class="number">7</span>] 中国IP直连
+    ↓
+[<span class="number">8</span>] 中国域名直连
+    ↓
+[<span class="number">9</span>] 默认代理 ← 兜底规则</code></pre>
+<p><strong>为什么这个顺序？</strong></p>
+<ol>
+<li>1. <strong>飞书规则最前面</strong>：确保办公流量不误走代理</li>
+</ul>
+<ol>
+<li>2. <strong>Google/Antigravity靠前</strong>：优先匹配，确保防风控</li>
+</ul>
+<ol>
+<li>3. <strong>国内规则靠后</strong>：兜底匹配，避免误判</li>
+</ul>
+<ol>
+<li>4. <strong>默认代理最后</strong>：捕获所有未匹配流量</li>
+</ul>
+<h3>4.4 域名清单</h3>
+<h4>飞书需要直连的域名清单</h4>
+<pre><code class="language-text"><span class="comment"># 核心域名</span>
+feishu.cn
+www.feishu.cn
+open.feishu.cn
+feishu.net
+feishucdn.com
+
+<span class="comment"># 国际版域名</span>
+larksuite.com
+www.larksuite.com
+open.larksuite.com
+
+<span class="comment"># 相关服务域名</span>
+feishu-boe.com
+feishu-ecc.com
+bytedance.com
+byteimg.com
+pstatp.com</code></pre>
+<h4>Google系产品需要走代理的域名清单</h4>
+<pre><code class="language-text"><span class="comment"># 使用 geosite:google 即可覆盖：</span>
+<span class="comment"># - google.com</span>
+<span class="comment"># - googleapis.com</span>
+<span class="comment"># - googleusercontent.com</span>
+<span class="comment"># - gstatic.com</span>
+<span class="comment"># - gmail.com</span>
+<span class="comment"># - youtube.com</span>
+<span class="comment"># - blogger.com</span>
+<span class="comment"># - chromecast.com</span>
+<span class="comment"># 等数千个Google相关域名</span>
+
+<span class="comment"># Antigravity可能额外使用的域名：</span>
+googleapis.com
+gstatic.com
+googleusercontent.com
+ggpht.com
+ytimg.com</code></pre>
+<h4>Claude/Anthropic相关域名清单</h4>
+<pre><code class="language-text"><span class="comment"># 主站</span>
+claude.ai
+www.claude.ai
+
+<span class="comment"># API</span>
+api.anthropic.com
+a-api.anthropic.com
+
+<span class="comment"># 控制台</span>
+console.anthropic.com
+
+<span class="comment"># 文档</span>
+docs.anthropic.com
+
+<span class="comment"># Claude Code</span>
+code.claude.com
+
+<span class="comment"># OAuth相关</span>
+claude.ai/oauth/authorize
+console.anthropic.com/v1/oauth/token
+console.anthropic.com/oauth/code/callback
+
+<span class="comment"># MCP服务</span>
+mcp-proxy.anthropic.com
+
+<span class="comment"># 分析服务</span>
+a-api.anthropic.com (Segment.io analytics)</code></pre>
+<h3>4.5 V2rayN数据库配置方法</h3>
+<p>由于V2rayN的路由规则存储在SQLite数据库中，您可以直接修改数据库：</p>
+<pre><code class="language-sql">-- 备份数据库
+.backup guiNDB.db guiNDB.db.backup
+
+-- 创建新的路由配置
+INSERT INTO RoutingItem (
+    Id,
+    Remarks,
+    RuleSet,
+    RuleNum,
+    Enabled,
+    IsActive
+) VALUES (
+    &#x27;custom-routing-&#x27; || datetime(&#x27;now&#x27;),
+    &#x27;用户自定义路由（飞书直连+Google链式+Claude代理）&#x27;,
+    &#x27;[
+      {
+        &quot;Port&quot;: &quot;<span class="number">443</span>&quot;,
+        &quot;Network&quot;: &quot;udp&quot;,
+        &quot;OutboundTag&quot;: &quot;block&quot;,
+        &quot;Enabled&quot;: <span <span class=<span class="string">"keyword"</span>>class</span>=<span class="string">"keyword"</span>>true</span>,
+        &quot;Remarks&quot;: &quot;阻断UDP <span class="number">443</span>&quot;
+      },
+      {
+        &quot;OutboundTag&quot;: &quot;direct&quot;,
+        &quot;Domain&quot;: [&quot;domain:feishu.cn&quot;, &quot;domain:feishu.net&quot;, &quot;domain:larksuite.com&quot;],
+        &quot;Enabled&quot;: <span <span class=<span class="string">"keyword"</span>>class</span>=<span class="string">"keyword"</span>>true</span>,
+        &quot;Remarks&quot;: &quot;飞书直连&quot;
+      },
+      {
+        &quot;OutboundTag&quot;: &quot;claude-proxy&quot;,
+        &quot;Domain&quot;: [&quot;domain:claude.ai&quot;, &quot;domain:anthropic.com&quot;, &quot;domain:api.anthropic.com&quot;],
+        &quot;Enabled&quot;: <span <span class=<span class="string">"keyword"</span>>class</span>=<span class="string">"keyword"</span>>true</span>,
+        &quot;Remarks&quot;: &quot;Claude专用代理&quot;
+      },
+      {
+        &quot;OutboundTag&quot;: &quot;google-chain&quot;,
+        &quot;Domain&quot;: [&quot;geosite:google&quot;, &quot;domain:googleapis.com&quot;, &quot;domain:gstatic.com&quot;],
+        &quot;Enabled&quot;: <span <span class=<span class="string">"keyword"</span>>class</span>=<span class="string">"keyword"</span>>true</span>,
+        &quot;Remarks&quot;: &quot;Google专用链式代理&quot;
+      },
+      {
+        &quot;OutboundTag&quot;: &quot;direct&quot;,
+        &quot;Ip&quot;: [&quot;geoip:private&quot;],
+        &quot;Enabled&quot;: <span <span class=<span class="string">"keyword"</span>>class</span>=<span class="string">"keyword"</span>>true</span>,
+        &quot;Remarks&quot;: &quot;局域网直连&quot;
+      },
+      {
+        &quot;OutboundTag&quot;: &quot;direct&quot;,
+        &quot;Domain&quot;: [&quot;geosite:private&quot;],
+        &quot;Enabled&quot;: <span <span class=<span class="string">"keyword"</span>>class</span>=<span class="string">"keyword"</span>>true</span>,
+        &quot;Remarks&quot;: &quot;私有域名直连&quot;
+      },
+      {
+        &quot;OutboundTag&quot;: &quot;direct&quot;,
+        &quot;Ip&quot;: [&quot;geoip:cn&quot;],
+        &quot;Enabled&quot;: <span <span class=<span class="string">"keyword"</span>>class</span>=<span class="string">"keyword"</span>>true</span>,
+        &quot;Remarks&quot;: &quot;中国IP直连&quot;
+      },
+      {
+        &quot;OutboundTag&quot;: &quot;direct&quot;,
+        &quot;Domain&quot;: [&quot;geosite:cn&quot;],
+        &quot;Enabled&quot;: <span <span class=<span class="string">"keyword"</span>>class</span>=<span class="string">"keyword"</span>>true</span>,
+        &quot;Remarks&quot;: &quot;中国域名直连&quot;
+      },
+      {
+        &quot;Port&quot;: &quot;<span class="number">0</span>-<span class="number">65535</span>&quot;,
+        &quot;OutboundTag&quot;: &quot;proxy&quot;,
+        &quot;Enabled&quot;: <span <span class=<span class="string">"keyword"</span>>class</span>=<span class="string">"keyword"</span>>true</span>,
+        &quot;Remarks&quot;: &quot;默认代理&quot;
+      }
+    ]&#x27;,
+    <span class="number">9</span>,
+    <span class="number">1</span>,
+    <span class="number">0</span>
+);
+
+-- 查看创建的路由配置
+SELECT Id, Remarks, RuleNum, Enabled, IsActive FROM RoutingItem
+WHERE Remarks LIKE &#x27;%自定义路由%&#x27;;</code></pre>
+<hr>
+<h2>第五部分：测试和调试</h2>
+<h3>5.1 测试每个网站的线路</h3>
+<h4>方法一：在线IP检测工具</h4>
+<table>
+<tr><th>工具</th> <th>地址</th> <th>用途</th></tr>
+<tr><td>ip.sb</td> <td>https://ip.sb</td> <td>检测当前出口IP</td></tr>
+<tr><td>ipify</td> <td>https://api.ipify.org</td> <td>纯文本显示IP</td></tr>
+<tr><td>ifconfig.me</td> <td>https://ifconfig.me</td> <td>显示IP和位置</td></tr>
+<tr><td>ip.cn</td> <td>https://ip.cn</td> <td>国内IP检测（测试直连）</td></tr>
+</table>
+<p><strong>测试步骤</strong>：</p>
+<ol>
+<li>1. 配置好路由规则</li>
+</ul>
+<ol>
+<li>2. 启用系统代理</li>
+</ul>
+<ol>
+<li>3. 访问上述网站</li>
+</ul>
+<ol>
+<li>4. 检查显示的IP是否符合预期</li>
+</ul>
+<h4>方法二：浏览器开发者工具</h4>
+<pre><code class="language-text">Chrome浏览器
+    ↓
+按F12打开开发者工具
+    ↓
+切换到 Network 标签
+    ↓
+访问目标网站（如 google.com）
+    ↓
+查看请求的 Remote Address
+    ↓
+确认是否走代理（应该是代理服务器IP）</code></pre>
+<h4>方法三：命令行测试</h4>
+<pre><code class="language-bash"><span class="comment"># 测试直连（应该是本地IP）</span>
+curl ip.cn
+
+<span class="comment"># 测试代理（应该是代理服务器IP）</span>
+curl --proxy socks5:<span class="comment">//127.0.0.1:10808 ip.sb</span>
+
+<span class="comment"># 测试特定域名</span>
+curl --proxy socks5:<span class="comment">//127.0.0.1:10808 https://www.google.com -v</span></code></pre>
+<h3>5.2 V2rayN日志查看</h3>
+<h4>日志位置</h4>
+<pre><code class="language-text">V2rayN安装目录
+    └── guiConfigs
+            └── logs</code></pre>
+<p>或者在V2rayN中：</p>
+<pre><code class="language-text">主界面
+    ↓
+点击 &quot;日志&quot; 按钮（或按 Ctrl+L）
+    ↓
+查看实时日志</code></pre>
+<h4>日志级别设置</h4>
+<pre><code class="language-text">参数设置
+    ↓
+核心设置：基础设置
+    ↓
+日志级别：选择 debug/info/warning/error
+    ↓
+debug 最详细，error 最简洁</code></pre>
+<h4>关键日志信息</h4>
+<pre><code class="language-text">[Info] API: started at <span class="number">127</span>.<span class="number">0</span>.<span class="number">0</span>.<span class="number">1</span>:<span class="number">10808</span>
+[Debug] proxy: [Google] <span class="number">127</span>.<span class="number">0</span>.<span class="number">0</span>.<span class="number">1</span>:<span class="number">12345</span> -&gt; google.com:<span class="number">443</span>
+[Debug] routing: matched rule &quot;Google代理&quot; for google.com:<span class="number">443</span>
+[Debug] tcp:<span class="number">127</span>.<span class="number">0</span>.<span class="number">0</span>.<span class="number">1</span>:<span class="number">10808</span> accepted tcp:www.google.com:<span class="number">443</span></code></pre>
+<h3>5.3 常见错误和解决办法</h3>
+<table>
+<tr><th>错误</th> <th>原因</th> <th>解决办法</th></tr>
+<tr><td>所有网站都无法访问</td> <td>代理服务器未连接</td> <td>检查服务器状态，ping测试</td></tr>
+<tr><td>国内网站很慢</td> <td>国内流量走代理</td> <td>检查路由规则，确保中国规则靠前</td></tr>
+<tr><td>Google无法访问</td> <td>Google规则未生效</td> <td>检查 <code>geosite:google</code> 是否正确</td></tr>
+<tr><td>飞书断连</td> <td>飞书规则未匹配</td> <td>确认飞书域名规则已启用</td></tr>
+<tr><td>IP不对</td> <td>路由优先级错误</td> <td>调整规则顺序</td></tr>
+<tr><td>&quot;未找到匹配的规则&quot;</td> <td>缺少兜底规则</td> <td>添加最后的 <code>port: 0-65535</code> 规则</td></tr>
+</table>
+<h3>5.4 验证落地IP类型</h3>
+<h4>住宅IP检测网站</h4>
+<ol>
+<li>1. <strong>ipinfo.io</strong> - https://ipinfo.io</li>
+<li>显示 <code>type</code> 字段，<code>hosting</code> 为数据中心IP，其他可能是住宅IP</li>
+</ul>
+<ol>
+<li>2. <strong>ipqualityscore.com</strong> - https://www.ipqualityscore.com/free-ip-lookup-proxy-vpn-test</li>
+<li>显示 Fraud Score，低分数表示可能是真实用户IP</li>
+</ul>
+<ol>
+<li>3. <strong>whoer.net</strong> - https://whoer.net</li>
+<li>综合检测IP类型</li>
+</ul>
+<ol>
+<li>4. <strong>ip.sb</strong> - https://ip.sb</li>
+<li>显示ISP信息，住宅IP会显示家庭宽带运营商</li>
+</ul>
+<h4>判断标准</h4>
+<table>
+<tr><th>特征</th> <th>数据中心IP</th> <th>住宅IP</th></tr>
+<tr><td>ISP名称</td> <td>数据中心名称</td> <td>家庭宽带运营商</td></tr>
+<tr><td>延迟</td> <td>较低</td> <td>稍高</td></tr>
+<tr><td>风控风险</td> <td>高</td> <td>低</td></tr>
+<tr><td>速度</td> <td>稳定</td> <td>可能波动</td></tr>
+</table>
+<hr>
+<h2>第六部分：进阶建议</h2>
+<h3>6.1 住宅IP落地节点方案</h3>
+<h4>方案一：购买住宅IP代理</h4>
+<table>
+<tr><th>服务商</th> <th>特点</th> <th>价格</th></tr>
+<tr><td>IPRoyal</td> <td>真实住宅IP</td> <td>按流量计费</td></tr>
+<tr><td>Smartproxy</td> <td>覆盖多国</td> <td>月付$75+</td></tr>
+<tr><td>Bright Data</td> <td>企业级</td> <td>较贵</td></tr>
+</table>
+<h4>方案二：自建住宅IP节点</h4>
+<ol>
+<li>1. <strong>购买云服务器</strong> + 住宅IP转换服务</li>
+</ul>
+<ol>
+<li>2. <strong>使用日本/韩国VPS</strong> + IPTraf伪装</li>
+</ul>
+<ol>
+<li>3. <strong>SoftEther VPN</strong> + 住宅IP网关</li>
+</ul>
+<h3>6.2 防风控其他技巧</h3>
+<h4>UA伪装</h4>
+<pre><code class="language-json"><span class="punctuation">{</span>
+  <span class="string">&quot;userAgent&quot;</span><span class="punctuation">:</span> <span class="string">&quot;Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36&quot;</span>
+<span class="punctuation">}</span></code></pre>
+<h4>TLS指纹伪装</h4>
+<pre><code class="language-json"><span class="punctuation">{</span>
+  <span class="string">&quot;fingerprint&quot;</span><span class="punctuation">:</span> <span class="string">&quot;chrome&quot;</span><span class="punctuation">,</span>
+  <span class="string">&quot;realitySettings&quot;</span><span class="punctuation">:</span> <span class="punctuation">{</span>
+    <span class="string">&quot;serverNames&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="string">&quot;www.microsoft.com&quot;</span><span class="punctuation">]</span><span class="punctuation">,</span>
+    <span class="string">&quot;publicKey&quot;</span><span class="punctuation">:</span> <span class="string">&quot;your-key&quot;</span><span class="punctuation">,</span>
+    <span class="string">&quot;shortIds&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="string">&quot;your-id&quot;</span><span class="punctuation">]</span>
+  <span class="punctuation">}</span>
+<span class="punctuation">}</span></code></pre>
+<h4>DNS泄露防护</h4>
+<pre><code class="language-json"><span class="punctuation">{</span>
+  <span class="string">&quot;dns&quot;</span><span class="punctuation">:</span> <span class="punctuation">{</span>
+    <span class="string">&quot;servers&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span>
+      <span class="punctuation">{</span>
+        <span class="string">&quot;address&quot;</span><span class="punctuation">:</span> <span class="string">&quot;https://1.1.1.1/dns-query&quot;</span><span class="punctuation">,</span>
+        <span class="string">&quot;domains&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="string">&quot;geosite:geolocation-!cn&quot;</span><span class="punctuation">]</span>
+      <span class="punctuation">}</span><span class="punctuation">,</span>
+      <span class="punctuation">{</span>
+        <span class="string">&quot;address&quot;</span><span class="punctuation">:</span> <span class="string">&quot;223.5.5.5&quot;</span><span class="punctuation">,</span>
+        <span class="string">&quot;domains&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="string">&quot;geosite:cn&quot;</span><span class="punctuation">]</span>
+      <span class="punctuation">}</span>
+    <span class="punctuation">]</span>
+  <span class="punctuation">}</span>
+<span class="punctuation">}</span></code></pre>
+<h3>6.3 规则集订阅推荐</h3>
+<table>
+<tr><th>规则集</th> <th>地址</th> <th>更新频率</th></tr>
+<tr><td>Loyalsoldier</td> <td>https://github.com/Loyalsoldier/v2ray-rules-dat/releases</td> <td>每日</td></tr>
+<tr><td>v2fly</td> <td>https://github.com/v2fly/domain-list-community</td> <td>每周</td></tr>
+<tr><td>将其猫</td> <td>https://github.com/Loyalsoldier/geoip</td> <td>每周</td></tr>
+</table>
+<p><strong>V2rayN中自动更新</strong>：</p>
+<pre><code class="language-text">参数设置
+    ↓
+规则设置
+    ↓
+订阅更新
+    ↓
+设置自动更新间隔</code></pre>
+<hr>
+<h2>附录：参考资料</h2>
+<ol>
+<li>1. V2rayN官方仓库：https://github.com/2dust/v2rayN</li>
+</ul>
+<ol>
+<li>2. Xray-core文档：https://xtls.github.io/config/</li>
+</ul>
+<ol>
+<li>3. V2Ray文档：https://www.v2fly.org/config/</li>
+</ul>
+<ol>
+<li>4. Loyalsoldier规则集：https://github.com/Loyalsoldier/v2ray-rules-dat</li>
+</ul>
+<ol>
+<li>5. v2fly域名列表：https://github.com/v2fly/domain-list-community</li>
+</ul>
+<hr>
+<h2>结语</h2>
+<p>通过本报告，您应该能够：</p>
+<ul>
+<li class="check">✅ 理解V2rayN路由的工作原理</li>
+<li class="check">✅ 独立配置路由规则</li>
+<li class="check">✅ 实现链式代理防风控</li>
+<li class="check">✅ 让飞书直连、Claude走代理、Google使用专用链路</li>
+<li class="check">✅ 测试和调试配置</li>
+</ol>
+<p><strong>记住核心原则</strong>：</p>
+<ol>
+<li>1. 规则从特殊到一般排列</li>
+</ul>
+<ol>
+<li>2. 兜底规则必须有</li>
+</ul>
+<ol>
+<li>3. 测试每个场景确保生效</li>
+</ul>
+<ol>
+<li>4. 遇到问题先看日志</li>
+</ul>
+<p>祝您使用顺利！</p>
+<hr>
+<p>*报告生成时间：2026-05-24*</p>
+<p>*版本：v1.0*</p>
+    </main>
+
+    <footer class="footer">
+        <p>报告生成时间：：2026-05-24 | 版本：：v1.0</p>
+    </footer>
+</body>
+</html>
